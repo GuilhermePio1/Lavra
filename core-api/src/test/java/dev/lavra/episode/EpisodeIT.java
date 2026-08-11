@@ -54,7 +54,10 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Testcontainers
 @TestPropertySource(properties = {
         // Never contacted: every test supplies an already-decoded token.
-        "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://localhost:8081/lavra"
+        "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://localhost:8081/lavra",
+        // No broker here, and nothing to receive from one: this flow ends at
+        // the published event. EpisodePipelineIT is where consuming is tested.
+        "lavra.messaging.consumer.enabled=false"
 })
 class EpisodeIT {
 

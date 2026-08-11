@@ -21,7 +21,9 @@ import org.springframework.stereotype.Repository;
  * is both shorter and readable as the query the database actually runs.
  *
  * <p>The join on {@code shows} is the ownership filter, and it is not optional
- * — every query here starts from the user.
+ * — every query here starts from the user. {@link #ownerOf(UUID)} is the one
+ * exception, and it is the inverse rather than a hole in the rule: it asks who
+ * owns an episode, for the pipeline, which has an episode and no user.
  */
 @Repository
 public class EpisodeQueries {
@@ -36,6 +38,27 @@ public class EpisodeQueries {
 
     EpisodeQueries(JdbcClient jdbcClient) {
         this.jdbcClient = jdbcClient;
+    }
+
+    /**
+     * Who owns this episode, one hop through its show.
+     *
+     * <p>The pipeline needs this and cannot be told it: the worker's events
+     * carry an episode, never a user, and they should not carry one — ownership
+     * can change, the episode it happened to cannot. Empty for an episode that
+     * does not exist.
+     */
+    public java.util.Optional<UUID> ownerOf(UUID episodeId) {
+        return jdbcClient
+                .sql("""
+                        select s.user_id
+                        from episodes e
+                        join shows s on s.id = e.show_id
+                        where e.id = :episodeId
+                        """)
+                .param("episodeId", episodeId)
+                .query(UUID.class)
+                .optional();
     }
 
     /**

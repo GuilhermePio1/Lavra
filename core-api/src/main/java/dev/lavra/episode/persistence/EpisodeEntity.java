@@ -48,6 +48,14 @@ public class EpisodeEntity {
     @Column(name = "source_blob_path")
     private String sourceBlobPath;
 
+    /** Clean audio, as reported by the worker; null until it has been produced. */
+    @Column(name = "processed_blob_path")
+    private String processedBlobPath;
+
+    /** Canonical transcript (spec 0002); null until transcription finished. */
+    @Column(name = "transcript_blob_path")
+    private String transcriptBlobPath;
+
     @Column(name = "original_filename", nullable = false)
     private String originalFilename;
 
@@ -117,6 +125,49 @@ public class EpisodeEntity {
     }
 
     /**
+     * Records what the worker measured before it started transcribing. Duration
+     * is the only thing known at that point, and it is what lets the UI say how
+     * long the wait will be instead of showing a spinner (spec 0005).
+     */
+    public void recordMeasuredDuration(double durationSeconds) {
+        this.durationSeconds = toStoredSeconds(durationSeconds);
+    }
+
+    /**
+     * Records the worker's output: clean audio, transcript, and the duration
+     * that the debit is computed from.
+     */
+    public void recordProcessedMedia(String processedBlobPath, String transcriptBlobPath, double durationSeconds) {
+        this.processedBlobPath = processedBlobPath;
+        this.transcriptBlobPath = transcriptBlobPath;
+        this.durationSeconds = toStoredSeconds(durationSeconds);
+    }
+
+    /**
+     * Records why the pipeline gave up, exactly as the worker reported it.
+     *
+     * <p>{@code stage} is the worker's, not this episode's: a failure while
+     * transcribing can reach an episode still sitting in {@code AUDIO_PROCESSING}
+     * if the progress event never arrived. The status says where the episode
+     * stopped; these three say what broke.
+     */
+    public void recordFailure(String stage, String errorCode, String errorMessage) {
+        this.failedStage = stage;
+        this.errorCode = errorCode;
+        this.errorMessage = errorMessage;
+    }
+
+    /**
+     * The column is whole seconds and the contract is a number, so something has
+     * to give. Rounding to nearest, because this value is shown to a human;
+     * billing never reads it — minutes are computed from the reported duration
+     * itself, where a fraction of a second still rounds a minute up.
+     */
+    private static int toStoredSeconds(double durationSeconds) {
+        return Math.toIntExact(Math.round(durationSeconds));
+    }
+
+    /**
      * Whether the blob that landed is the one the client said it would upload.
      * Size and type both have to match: a truncated upload has the right type,
      * and a client that streams something else entirely has the right size only
@@ -144,6 +195,14 @@ public class EpisodeEntity {
 
     public String getSourceBlobPath() {
         return sourceBlobPath;
+    }
+
+    public String getProcessedBlobPath() {
+        return processedBlobPath;
+    }
+
+    public String getTranscriptBlobPath() {
+        return transcriptBlobPath;
     }
 
     public String getOriginalFilename() {

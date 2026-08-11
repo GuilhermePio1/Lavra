@@ -31,6 +31,9 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-validation")
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
 	implementation("org.flywaydb:flyway-database-postgresql")
+	// Consumed messages are validated against the schemas in contracts/events/
+	// before a handler sees them (ADR-0017), so this is runtime, not just test.
+	implementation("com.networknt:json-schema-validator:3.0.6")
 	runtimeOnly("org.postgresql:postgresql")
 	testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
@@ -44,19 +47,22 @@ dependencies {
 	testImplementation("org.testcontainers:testcontainers-postgresql")
 	testImplementation("org.testcontainers:testcontainers-azure")
 	testImplementation("org.testcontainers:testcontainers-mssqlserver")
+	// Waiting for a broker to deliver is polling with a deadline; declared
+	// rather than inherited, since the emulator test depends on it directly.
+	testImplementation("org.awaitility:awaitility")
 	// The Service Bus emulator needs a SQL Server behind it, and Testcontainers
 	// waits for that one over JDBC — hence a driver we otherwise never use.
 	testRuntimeOnly("com.microsoft.sqlserver:mssql-jdbc")
-	// Validates every published event against the JSON Schema in contracts/
-	// before it can reach a broker — contracts-first, enforced by the build.
-	testImplementation("com.networknt:json-schema-validator:3.0.6")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
-// The event schemas are the contract, not a copy of it: the tests read them
-// straight from contracts/events/ so a schema edit cannot leave the assertions
-// behind.
-tasks.named<ProcessResources>("processTestResources") {
+// The event schemas are the contract, not a copy of it: the service reads them
+// straight from contracts/events/, so a schema edit changes what it accepts —
+// and what the tests assert — with no second copy to drift.
+//
+// Main resources, not test: since ADR-0017 the consumer validates every message
+// in production too, and the test classpath inherits them from here.
+tasks.named<ProcessResources>("processResources") {
 	from(file("../contracts/events")) {
 		into("contracts/events")
 	}
