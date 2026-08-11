@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lavra.dev/contracts/events/media.transcribing.v1.json",
+  "title": "media.transcribing.v1",
+  "description": "Progress event published by media-worker when the FFmpeg cleanup chain has finished and transcription is about to start. Consumed by core-api, which moves the episode to TRANSCRIBING. Best-effort: it travels on its own queue with no ordering guarantee against media.processed.v1, so core-api must complete the pipeline even if this event is lost, late or duplicated.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "eventType", "occurredAt", "data"],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique id of this event instance, for idempotency/dedup."
+    },
+    "eventType": {
+      "const": "media.transcribing.v1"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC timestamp of when the event occurred."
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["episodeId", "durationSeconds"],
+      "properties": {
+        "episodeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "durationSeconds": {
+          "type": "number",
+          "description": "Duration of the CLEAN audio, in seconds, as measured after the cleanup chain. Carried so the review UI can estimate how long transcription will take; media.processed.v1 remains the authoritative value and repeats it."
+        }
+      }
+    }
+  }
+}

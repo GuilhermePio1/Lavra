@@ -13,6 +13,14 @@
             }
           },
           {
+            "Name": "media-transcribing",
+            "Properties": {
+              "DeadLetteringOnMessageExpiration": true,
+              "LockDuration": "PT1M",
+              "MaxDeliveryCount": 5
+            }
+          },
+          {
             "Name": "media-processed",
             "Properties": {
               "DeadLetteringOnMessageExpiration": true,

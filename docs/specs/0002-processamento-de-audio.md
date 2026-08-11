@@ -32,6 +32,7 @@ Regra de ouro: **preservar a fala é mais importante que polir**. Parâmetros co
 
 Após a limpeza (transcrever o áudio limpo melhora a acurácia):
 
+- **Antes de começar**, o worker publica `media.transcribing.v1` com a duração do áudio limpo — é o marco que acende o estado `TRANSCRIBING` na UI durante a etapa mais longa do pipeline. Publicação best-effort: falhar em publicar o progresso **não** interrompe a transcrição (spec 0005).
 - Whisper via Azure OpenAI, `language=pt`, `response_format=verbose_json` (ADR-0008).
 - Arquivos acima do limite da API: fatiar em blocos de ~10 min com 5 s de sobreposição; re-alinhar timestamps e deduplicar a sobreposição na junção.
 
