@@ -14,6 +14,8 @@ Entregar o fluxo mínimo que resolve a dor central: **o criador sobe um áudio b
 
 **Fora (v2+):** cortes verticais para redes sociais, geração de artes/capas, publicação automática (RSS/Spotify/YouTube), edição por texto (apagar frase na transcrição corta o áudio).
 
+> **Nota (2026-08-11):** o "reporta progresso" da linha `TRANSCRIBING` ganhou contrato — `media.transcribing.v1`, publicado pelo worker entre o encode e a transcrição. É **best-effort**: viaja em fila própria, sem ordem garantida contra o `media.processed`, e o pipeline conclui sem ele. Quem consome, e como tolera a ausência, está na **spec 0005**.
+
 > **Nota (2026-07-28):** multiusuário deixou de ser "fora do escopo" — autenticação, planos e cotas entraram na fundação pela **spec 0004** (o upload passa a exigir usuário autenticado e saldo de cota; ver também ADR-0009). Esta spec permanece a fonte da verdade do pipeline em si.
 
 ## Máquina de estados

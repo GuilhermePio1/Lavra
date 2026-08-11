@@ -10,6 +10,7 @@ contracts/
 │   └── core-api.v1.yaml        # REST: frontend → core-api
 └── events/
     ├── episode.uploaded.v1.json    # core-api → media-worker
+    ├── media.transcribing.v1.json  # media-worker → core-api (progresso)
     ├── media.processed.v1.json     # media-worker → core-api
     └── processing.failed.v1.json   # media-worker → core-api
 ```
@@ -25,7 +26,7 @@ contracts/
 ## Convenções
 
 - Envelope comum a todos os eventos: `eventId` (UUID), `eventType`, `occurredAt` (ISO 8601 UTC), `data`.
-- Nomes de evento: `substantivo.verbo-no-particípio.vN`, em inglês.
+- Nomes de evento: `substantivo.verbo.vN`, em inglês — **particípio** para fato consumado (`episode.uploaded`, `media.processed`), **gerúndio** para evento de progresso, que anuncia uma etapa em curso e não um resultado (`media.transcribing`).
 - Referências a arquivos no Blob Storage são passadas como **caminho relativo ao contêiner** (`processed/{episodeId}/clean.mp3`), nunca URL completa com credencial.
 - Validação: produtor valida antes de publicar; consumidor valida antes de processar. Mensagem inválida → DLQ, nunca descarte silencioso.
 
