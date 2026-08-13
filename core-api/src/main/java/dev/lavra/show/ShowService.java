@@ -75,7 +75,7 @@ public class ShowService {
         }
 
         ShowEntity show = showRepository.save(
-                new ShowEntity(account.id(), name, description, clock.instant()));
+                new ShowEntity(account.id(), name, description));
         return new ShowWithEpisodeCount(show, 0);
     }
 

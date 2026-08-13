@@ -7,7 +7,6 @@ import dev.lavra.identity.persistence.SubscriptionRepository;
 import dev.lavra.identity.persistence.UserEntity;
 import dev.lavra.identity.persistence.UserRepository;
 import java.time.Clock;
-import java.time.Instant;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,13 +38,11 @@ class UserProvisioner {
      */
     @Transactional
     UserEntity provision(String externalId, String email, String displayName) {
-        Instant now = clock.instant();
-        UserEntity user = userRepository.saveAndFlush(new UserEntity(externalId, email, displayName, now));
+        UserEntity user = userRepository.saveAndFlush(new UserEntity(externalId, email, displayName));
         subscriptionRepository.save(new SubscriptionEntity(
                 user.getId(),
                 PlanCode.defaultForNewUser(),
-                BillingPeriod.monthlyStartingAt(now),
-                now));
+                BillingPeriod.monthlyStartingAt(clock.instant())));
         return user;
     }
 }

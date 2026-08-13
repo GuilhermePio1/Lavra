@@ -6,13 +6,16 @@ import dev.lavra.episode.domain.IllegalEpisodeTransitionException;
 import dev.lavra.episode.domain.UploadDeclaration;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
-import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 /**
  * An episode: the unit the whole pipeline moves through.
@@ -24,6 +27,7 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "episodes")
+@EntityListeners(AuditingEntityListener.class)
 public class EpisodeEntity {
 
     @Id
@@ -78,9 +82,11 @@ public class EpisodeEntity {
     @Column(name = "error_message")
     private String errorMessage;
 
+    @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @LastModifiedDate
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -94,7 +100,7 @@ public class EpisodeEntity {
      * ticket will be signed for, and letting a caller influence it would let
      * them aim the credential somewhere else.
      */
-    public EpisodeEntity(UUID showId, String workingTitle, UploadDeclaration declaration, Instant now) {
+    public EpisodeEntity(UUID showId, String workingTitle, UploadDeclaration declaration) {
         this.id = UUID.randomUUID();
         this.showId = showId;
         this.workingTitle = workingTitle;
@@ -103,13 +109,6 @@ public class EpisodeEntity {
         this.originalFilename = declaration.filename();
         this.contentType = declaration.contentType();
         this.sizeBytes = declaration.sizeBytes();
-        this.createdAt = now;
-        this.updatedAt = now;
-    }
-
-    @PreUpdate
-    void onUpdate() {
-        this.updatedAt = Instant.now();
     }
 
     /**
