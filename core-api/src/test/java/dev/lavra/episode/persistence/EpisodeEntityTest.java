@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import dev.lavra.episode.domain.EpisodeStatus;
 import dev.lavra.episode.domain.IllegalEpisodeTransitionException;
 import dev.lavra.episode.domain.UploadDeclaration;
-import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,8 +19,7 @@ class EpisodeEntityTest {
         EpisodeEntity episode = new EpisodeEntity(
                 UUID.randomUUID(),
                 "Husserl e o demônio",
-                UploadDeclaration.of("episodio.mp3", "audio/mpeg", 1_024),
-                Instant.now());
+                UploadDeclaration.of("episodio.mp3", "audio/mpeg", 1_024));
 
         assertThatThrownBy(() -> episode.transitionTo(EpisodeStatus.READY))
                 .isInstanceOf(IllegalEpisodeTransitionException.class)

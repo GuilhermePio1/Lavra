@@ -42,7 +42,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         // which materialises the decoder. A test that sends a token string for
         // the decoder to parse belongs in DevOidcEmulatorIT, where the issuer
         // actually answers. Present so the resource server can configure.
-        "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://localhost:8081/lavra"
+        "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://localhost:8081/lavra",
+        // Nothing here consumes; there is no broker to subscribe to.
+        "lavra.messaging.consumer.enabled=false"
 })
 class IdentityIT {
 

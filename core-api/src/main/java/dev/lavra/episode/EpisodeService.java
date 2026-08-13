@@ -105,7 +105,7 @@ public class EpisodeService {
 
         UploadDeclaration declaration = declare(filename, contentType, sizeBytes);
         EpisodeEntity episode = episodeRepository.save(
-                new EpisodeEntity(showId, workingTitle, declaration, clock.instant()));
+                new EpisodeEntity(showId, workingTitle, declaration));
 
         // Issued after the episode exists, and inside the transaction: storage
         // being unreachable rolls the episode back rather than leaving a row

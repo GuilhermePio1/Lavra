@@ -11,13 +11,18 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The schemas in {@code contracts/events/}, as the tests see them.
+ * The schemas in {@code contracts/events/}, as the service sees them.
  *
  * <p>They are read from the contract directory itself (the build copies it onto
- * the test classpath), so there is no second copy to drift: editing a schema
- * changes what the tests accept, immediately.
+ * the classpath), so there is no second copy to drift: editing a schema changes
+ * what the service accepts, immediately.
+ *
+ * <p>Main sources rather than test since ADR-0017: an incoming message is
+ * validated against its schema before any handler sees it, which is what makes
+ * "payload outside the contract goes to the DLQ" a fact rather than an
+ * approximation of one. The tests keep using the very same class.
  */
-final class EventSchemas {
+public final class EventSchemas {
 
     private static final SchemaRegistry REGISTRY =
             SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
@@ -27,12 +32,37 @@ final class EventSchemas {
     private EventSchemas() {
     }
 
-    /** Validation errors for this JSON against the schema of its event type. */
+    /**
+     * Validation errors for this JSON against the schema of its event type.
+     *
+     * @throws IllegalArgumentException if no schema is published for that type —
+     *                                  a message the service has no contract for
+     *                                  is not one a retry could fix
+     */
     static List<Error> validate(String eventType, String json) {
         return schemaOf(eventType).validate(json, InputFormat.JSON);
     }
 
-    /** Fails loudly if the JSON does not satisfy the published contract. */
+    /**
+     * Loads the schema for this event type, so that a missing one is a startup
+     * failure instead of a message that keeps failing in a way that looks
+     * transient.
+     *
+     * @throws IllegalArgumentException if no schema is published for that type
+     */
+    public static void requirePublished(String eventType) {
+        schemaOf(eventType);
+    }
+
+    /**
+     * Fails loudly if the JSON does not satisfy the published contract.
+     *
+     * <p>For the tests in this package, and package-private so it stays that
+     * way: it throws an {@link AssertionError}, which a test runner reports as a
+     * failure but which {@code ServiceBusEventConsumer} would not catch. The
+     * consuming path uses {@link #validate} instead, where a violation is a
+     * return value rather than something thrown.
+     */
     static void assertValid(String eventType, String json) {
         List<Error> errors = validate(eventType, json);
         if (!errors.isEmpty()) {

@@ -42,7 +42,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @TestPropertySource(properties = {
         // Never contacted: every test here supplies an already-decoded token or
         // none at all, so the decoder is never materialised.
-        "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://localhost:8081/lavra"
+        "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://localhost:8081/lavra",
+        // Nothing here consumes; there is no broker to subscribe to.
+        "lavra.messaging.consumer.enabled=false"
 })
 class ShowIT {
 

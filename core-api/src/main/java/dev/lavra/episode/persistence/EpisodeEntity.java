@@ -6,13 +6,16 @@ import dev.lavra.episode.domain.IllegalEpisodeTransitionException;
 import dev.lavra.episode.domain.UploadDeclaration;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
-import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 /**
  * An episode: the unit the whole pipeline moves through.
@@ -24,6 +27,7 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "episodes")
+@EntityListeners(AuditingEntityListener.class)
 public class EpisodeEntity {
 
     @Id
@@ -48,6 +52,14 @@ public class EpisodeEntity {
     @Column(name = "source_blob_path")
     private String sourceBlobPath;
 
+    /** Clean audio, as reported by the worker; null until it has been produced. */
+    @Column(name = "processed_blob_path")
+    private String processedBlobPath;
+
+    /** Canonical transcript (spec 0002); null until transcription finished. */
+    @Column(name = "transcript_blob_path")
+    private String transcriptBlobPath;
+
     @Column(name = "original_filename", nullable = false)
     private String originalFilename;
 
@@ -70,9 +82,11 @@ public class EpisodeEntity {
     @Column(name = "error_message")
     private String errorMessage;
 
+    @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @LastModifiedDate
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -86,7 +100,7 @@ public class EpisodeEntity {
      * ticket will be signed for, and letting a caller influence it would let
      * them aim the credential somewhere else.
      */
-    public EpisodeEntity(UUID showId, String workingTitle, UploadDeclaration declaration, Instant now) {
+    public EpisodeEntity(UUID showId, String workingTitle, UploadDeclaration declaration) {
         this.id = UUID.randomUUID();
         this.showId = showId;
         this.workingTitle = workingTitle;
@@ -95,13 +109,6 @@ public class EpisodeEntity {
         this.originalFilename = declaration.filename();
         this.contentType = declaration.contentType();
         this.sizeBytes = declaration.sizeBytes();
-        this.createdAt = now;
-        this.updatedAt = now;
-    }
-
-    @PreUpdate
-    void onUpdate() {
-        this.updatedAt = Instant.now();
     }
 
     /**
@@ -114,6 +121,49 @@ public class EpisodeEntity {
             throw new IllegalEpisodeTransitionException(id, status, next);
         }
         this.status = next;
+    }
+
+    /**
+     * Records what the worker measured before it started transcribing. Duration
+     * is the only thing known at that point, and it is what lets the UI say how
+     * long the wait will be instead of showing a spinner (spec 0005).
+     */
+    public void recordMeasuredDuration(double durationSeconds) {
+        this.durationSeconds = toStoredSeconds(durationSeconds);
+    }
+
+    /**
+     * Records the worker's output: clean audio, transcript, and the duration
+     * that the debit is computed from.
+     */
+    public void recordProcessedMedia(String processedBlobPath, String transcriptBlobPath, double durationSeconds) {
+        this.processedBlobPath = processedBlobPath;
+        this.transcriptBlobPath = transcriptBlobPath;
+        this.durationSeconds = toStoredSeconds(durationSeconds);
+    }
+
+    /**
+     * Records why the pipeline gave up, exactly as the worker reported it.
+     *
+     * <p>{@code stage} is the worker's, not this episode's: a failure while
+     * transcribing can reach an episode still sitting in {@code AUDIO_PROCESSING}
+     * if the progress event never arrived. The status says where the episode
+     * stopped; these three say what broke.
+     */
+    public void recordFailure(String stage, String errorCode, String errorMessage) {
+        this.failedStage = stage;
+        this.errorCode = errorCode;
+        this.errorMessage = errorMessage;
+    }
+
+    /**
+     * The column is whole seconds and the contract is a number, so something has
+     * to give. Rounding to nearest, because this value is shown to a human;
+     * billing never reads it — minutes are computed from the reported duration
+     * itself, where a fraction of a second still rounds a minute up.
+     */
+    private static int toStoredSeconds(double durationSeconds) {
+        return Math.toIntExact(Math.round(durationSeconds));
     }
 
     /**
@@ -144,6 +194,14 @@ public class EpisodeEntity {
 
     public String getSourceBlobPath() {
         return sourceBlobPath;
+    }
+
+    public String getProcessedBlobPath() {
+        return processedBlobPath;
+    }
+
+    public String getTranscriptBlobPath() {
+        return transcriptBlobPath;
     }
 
     public String getOriginalFilename() {

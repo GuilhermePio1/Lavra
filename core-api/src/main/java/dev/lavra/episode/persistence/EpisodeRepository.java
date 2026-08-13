@@ -29,5 +29,27 @@ public interface EpisodeRepository extends Repository<EpisodeEntity, UUID> {
             """, nativeQuery = true)
     Optional<EpisodeEntity> findOwned(@Param("episodeId") UUID episodeId, @Param("userId") UUID userId);
 
+    /**
+     * The pipeline's lookup: no user, because the worker's events carry none.
+     *
+     * <p>Named for who may call it. Everything reached from a request goes
+     * through {@link #findOwned}, and the only callers here are the event
+     * handlers, where the authorisation happened when the upload was accepted.
+     *
+     * <p>Locks the row. Two deliveries of the same message — the normal working
+     * of an at-least-once broker — would otherwise both read the episode in the
+     * state their handler expects and both act on it, writing two identical
+     * transitions. The state check that makes a handler idempotent is only
+     * worth something if the state cannot change under it, and at this volume
+     * serialising per episode costs nothing.
+     */
+    @Query(value = """
+            select e.*
+            from episodes e
+            where e.id = :episodeId
+            for update
+            """, nativeQuery = true)
+    Optional<EpisodeEntity> findForPipeline(@Param("episodeId") UUID episodeId);
+
     EpisodeEntity save(EpisodeEntity episode);
 }

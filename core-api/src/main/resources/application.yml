@@ -45,6 +45,13 @@ lavra:
 
   messaging:
     connection-string: ${LAVRA_SERVICEBUS_CONNECTION_STRING:Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;}
+    consumer:
+      # Subscribing is what the service does everywhere it actually runs
+      # (ADR-0017); slice tests turn it off and call the handlers directly.
+      enabled: ${LAVRA_SERVICEBUS_CONSUMER_ENABLED:true}
+      # One message at a time per queue. The pipeline's bottleneck is the
+      # worker, not this side of it, and the service scales to zero.
+      max-concurrent-calls: ${LAVRA_SERVICEBUS_MAX_CONCURRENT_CALLS:1}
 
 server:
   port: ${LAVRA_PORT:8080}
