@@ -54,8 +54,16 @@ public final class EventSchemas {
         schemaOf(eventType);
     }
 
-    /** Fails loudly if the JSON does not satisfy the published contract. */
-    public static void assertValid(String eventType, String json) {
+    /**
+     * Fails loudly if the JSON does not satisfy the published contract.
+     *
+     * <p>For the tests in this package, and package-private so it stays that
+     * way: it throws an {@link AssertionError}, which a test runner reports as a
+     * failure but which {@code ServiceBusEventConsumer} would not catch. The
+     * consuming path uses {@link #validate} instead, where a violation is a
+     * return value rather than something thrown.
+     */
+    static void assertValid(String eventType, String json) {
         List<Error> errors = validate(eventType, json);
         if (!errors.isEmpty()) {
             throw new AssertionError("Message does not satisfy %s.json:%n%s%n%nMessage was:%n%s"

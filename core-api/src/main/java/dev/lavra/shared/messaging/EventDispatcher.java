@@ -108,8 +108,8 @@ public class EventDispatcher {
             // ours. The broker gives it four more chances and then dead-letters
             // it, which is slower than deciding here but never throws away a
             // message that a restart would have processed.
-            log.warn("Returning {} eventId={} to queue '{}' after a failure: {}",
-                    expected.wireName(), eventId, expected.queue(), transientFailure.toString());
+            log.warn("Returning {} eventId={} to queue '{}' after a failure",
+                    expected.wireName(), eventId, expected.queue(), transientFailure);
             return Settlement.abandon();
         }
 

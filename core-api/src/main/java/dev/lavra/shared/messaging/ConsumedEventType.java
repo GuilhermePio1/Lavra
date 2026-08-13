@@ -1,8 +1,5 @@
 package dev.lavra.shared.messaging;
 
-import java.util.Optional;
-import java.util.stream.Stream;
-
 /**
  * The events this service consumes, each bound to the queue that carries it —
  * the mirror of {@link EventType}, which lists what it publishes.
@@ -31,17 +28,6 @@ public enum ConsumedEventType {
     ConsumedEventType(String wireName, String queue) {
         this.wireName = wireName;
         this.queue = queue;
-    }
-
-    /**
-     * The type carrying this {@code eventType} constant, or empty for one this
-     * service has no contract for — which the dispatcher treats as poison, not
-     * as something to retry.
-     */
-    public static Optional<ConsumedEventType> ofWireName(String wireName) {
-        return Stream.of(values())
-                .filter(type -> type.wireName.equals(wireName))
-                .findFirst();
     }
 
     public String wireName() {
