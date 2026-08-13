@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lavra.dev/contracts/events/content.requested.v1.json",
+  "title": "content.requested.v1",
+  "description": "Request for the editorial artifacts of spec 0003 to be generated. Produced and consumed by core-api itself (ADR-0019): the Claude calls take longer than a message handler should hold a transaction open, so they run on their own queue rather than inside the media.processed handler. Two flavours share this schema. Without 'artifact' it is the initial generation, published when the episode enters GENERATING, and it may be delivered before that transition commits — the handler retries a state earlier than GENERATING instead of treating it as a duplicate. With 'artifact' it is a regeneration asked for from the review screen, which expects the episode in IN_REVIEW. Everything the generation needs beyond this — transcript path, voice profile — core-api reads from its own database.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "eventType", "occurredAt", "data"],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique id of this event instance, for idempotency/dedup."
+    },
+    "eventType": {
+      "const": "content.requested.v1"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC timestamp of when the event occurred."
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["episodeId"],
+      "dependentRequired": {
+        "instruction": ["artifact"]
+      },
+      "properties": {
+        "episodeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "artifact": {
+          "type": "string",
+          "enum": ["TITLES", "DESCRIPTION", "CHAPTERS", "TAGS"],
+          "description": "The single artifact to regenerate. Absent on the initial generation, which produces all four."
+        },
+        "instruction": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Free-text steer from the creator on a regeneration ('less formal', 'lean on the Husserl part'), passed to Claude after the cached prefix. Only meaningful alongside 'artifact'."
+        }
+      }
+    }
+  }
+}

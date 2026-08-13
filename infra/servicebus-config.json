@@ -35,6 +35,14 @@
               "LockDuration": "PT1M",
               "MaxDeliveryCount": 5
             }
+          },
+          {
+            "Name": "content-requested",
+            "Properties": {
+              "DeadLetteringOnMessageExpiration": true,
+              "LockDuration": "PT5M",
+              "MaxDeliveryCount": 3
+            }
           }
         ],
         "Topics": []

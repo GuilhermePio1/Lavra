@@ -1,0 +1,31 @@
+# ADR-0019: Disparo da geração de conteúdo
+
+- **Status:** aceito
+- **Data:** 2026-08-13
+- **Substitui / Substituído por:** —
+
+## Contexto
+
+O consumo do `media.processed` leva o episódio a `GENERATING` (`EpisodePipelineService.mediaProcessed`) e termina ali: hoje `GENERATING` é um estado terminal de fato, porque nada dispara a geração da spec 0003. Fechar essa ponta é a próxima fatia, e a pergunta é onde o trabalho do Claude roda.
+
+Três forças restringem a resposta. A spec 0005 se comprometeu com "o trabalho por mensagem é uma transação curta, bem dentro do `LockDuration` de 1 minuto"; a spec 0003 orça a geração em **menos de 2 minutos** para quatro artefatos, cada um uma chamada HTTP à Anthropic. O core-api roda em Container Apps com escala a zero (ADR-0005), onde quem acorda a instância é profundidade de fila — trabalho pendente só em memória morre com o contêiner. E o contrato REST já publicado responde **`202 Accepted`** em `POST /episodes/{id}/content/regenerate`: existe um caminho de execução assíncrona a construir de qualquer forma, com ou sem esta decisão.
+
+## Decisão
+
+A geração de conteúdo será disparada por uma **mensagem própria no Service Bus** — `content.requested.v1`, publicada pelo core-api para si mesmo ao entrar em `GENERATING` — e consumida pelo mesmo mecanismo do ADR-0017, com validação de schema, retry e DLQ herdados. A regeneração pedida na tela de revisão publica **a mesma mensagem**, de modo que geração inicial e regeneração são um único caminho de código.
+
+## Alternativas consideradas
+
+- **Chamar o Claude dentro do handler do `media.processed`** — a opção sem infraestrutura nova. Rejeitada porque acopla o desfecho do **relatório de conclusão do worker** à disponibilidade da Anthropic: uma indisponibilidade do Claude faria mensagens `media.processed` serem abandonadas e, após as reentregas, mortas na DLQ — transformando "o áudio foi processado", que é um fato consumado e já debitado, em incidente de operador. Some-se a transação de banco aberta durante quatro chamadas HTTP e a contradição direta com o compromisso de transação curta da spec 0005, que precisaria ser revisada. A renovação de lock (`MaxAutoLockRenewalDuration`) resolveria só o sintoma mais visível dos três.
+- **`@TransactionalEventListener(AFTER_COMMIT)` + `@Async`** — evento de aplicação do Spring, zero infraestrutura, e a transição commitada antes de a geração começar. Rejeitada pela escala a zero: a tarefa vive numa thread do processo, e o que acorda o contêiner é a fila. Um episódio cuja geração estava na fila em memória quando a instância desceu fica em `GENERATING` para sempre — sem retry, sem DLQ, sem sinal. É exatamente a falha que o broker já sabe tratar.
+- **Tabela de trabalho com poller periódico** (varrer episódios em `GENERATING`) — durável e sem fila nova, e resolveria também o job de limpeza de `PENDING_UPLOAD` da spec 0001. Rejeitada porque um poller precisa de instância viva para varrer, o que briga com a escala a zero pela raiz, e porque reimplementa à mão — visibilidade, contagem de tentativas, veneno — o que o Service Bus e o dispatcher do ADR-0017 já dão prontos.
+- **Reusar a fila do `media.processed` republicando o evento** — pouparia um contrato. Rejeitada porque a fila carrega o evento de um serviço, e uma segunda origem para o mesmo `eventType` quebra a leitura de que a fila diz quem falou; além disso a regeneração não tem `media.processed` para republicar.
+
+## Consequências
+
+- **Um evento em `contracts/events/` que não cruza fronteira de serviço.** O `content.requested.v1` é o core-api falando consigo mesmo, o que arranha a leitura de "contratos são a fronteira entre os três serviços". Aceito: o custo é uma fila a mais (barata no tier básico, mas que precisa ser declarada também no emulador local) e um schema a manter; o ganho é que a mensagem interna recebe a mesma validação e a mesma imutabilidade que as externas, em vez de virar um payload informal privilegiado por ser nosso.
+- **A idempotência do handler tem de ser direcional, não simétrica.** A publicação acontece dentro da transação, antes do commit — a convenção que o `EpisodeService.uploadComplete` já usa — então a mensagem pode ser entregue antes de a transição para `GENERATING` estar visível. Tratar "episódio fora de `GENERATING`" como no-op silencioso, o padrão do `EpisodePipelineService`, **perderia o disparo** nessa corrida. A regra é: estado **anterior** a `GENERATING` → falha retentável, porque o commit ainda vai aterrissar; estado **posterior** (`IN_REVIEW`, `READY`, `FAILED`) → no-op completo, porque é reentrega depois do sucesso. A regra vale para a mensagem de **geração inicial**, a única que corre com um commit pendente; a de **regeneração** nasce com o episódio em `IN_REVIEW` e não transiciona nada, então para ela `IN_REVIEW` é o estado esperado e só `READY` e `FAILED` são no-op.
+- **Entrega ao menos uma vez sobre uma API paga custa dinheiro em duplicidade.** A checagem de estado protege a geração que já terminou; não protege a que morreu no meio — uma queda entre a segunda e a terceira chamada faz a reentrega pagar tokens de novo. O prefixo cacheado da spec 0003 amortece parte disso, e o volume do produto torna o desperdício tolerável, mas o limite de reentregas da fila é o que impede um veneno de virar conta.
+- **`FAILED` a partir de `GENERATING` passa a ser obrigação do core-api.** Até aqui o episódio só falhava porque o worker reportou (`processing.failed`); agora uma geração que esgota as tentativas morre na DLQ e deixaria o episódio parado em `GENERATING` indefinidamente. A fatia `content` tem de transicionar para `FAILED` na falha não recuperável — não é problema deste ADR resolver, é dívida que ele cria e nomeia.
+- Em troca, a fatia `content` não escreve nenhuma infraestrutura: publica pelo `EventPublisher`, consome implementando um `EventHandler<T>`, e ganha DLQ, log de dead-letter e teste de settlement sem broker de graça. O mesmo handler serve `POST /content/regenerate`, que assim cumpre seu `202` sem um segundo mecanismo.
+- Pendência imediata: criar `contracts/events/content.requested.v1.json` pela skill `/contract` — a mensagem precisa carregar o episódio e, para a regeneração, qual artefato e a instrução opcional do criador.

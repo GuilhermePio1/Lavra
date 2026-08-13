@@ -12,8 +12,11 @@ contracts/
     ├── episode.uploaded.v1.json    # core-api → media-worker
     ├── media.transcribing.v1.json  # media-worker → core-api (progresso)
     ├── media.processed.v1.json     # media-worker → core-api
-    └── processing.failed.v1.json   # media-worker → core-api
+    ├── processing.failed.v1.json   # media-worker → core-api
+    └── content.requested.v1.json   # core-api → core-api (ADR-0019)
 ```
+
+O `content.requested.v1` é a exceção que confirma a regra: não cruza fronteira entre serviços — o core-api o publica para si mesmo, porque a geração precisa de uma fila para sobreviver à escala a zero (ADR-0019). Mora aqui de propósito, para receber a mesma validação e a mesma imutabilidade dos demais em vez de virar um payload informal privilegiado por ser interno.
 
 ## Regras de versionamento (eventos)
 
